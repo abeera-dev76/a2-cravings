@@ -26,7 +26,7 @@ function sanitizeMongoUri(uri) {
   return trimmed;
 }
 
-const VERIFIED_ATLAS_URI = 'mongodb+srv://Attiq:Attiq123456.@a2cravings.fcvtigi.mongodb.net/attiq?retryWrites=true&w=majority';
+const VERIFIED_ATLAS_URI = 'mongodb+srv://Attiq:Attiq123456.@a2cravings.fcvtigi.mongodb.net/A2Cravings?retryWrites=true&w=majority';
 
 /**
  * Determines the appropriate MongoDB URI based on environment:

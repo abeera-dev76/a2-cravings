@@ -124,6 +124,47 @@ app.use('/auth', authRoutes);
 app.use('/api/delivery-areas', deliveryAreaRoutes);
 app.use('/delivery-areas', deliveryAreaRoutes);
 
+// ─── One-Time Secure Migration Endpoint (A2Cravings DB) ──────────────────────
+app.post('/api/admin/migrate-a2cravings', async (req, res) => {
+  try {
+    const key = req.headers['x-migration-key'];
+    if (!process.env.JWT_SECRET || key !== process.env.JWT_SECRET) {
+      return res.status(401).json({ success: false, message: 'Unauthorized migration request' });
+    }
+    const db = mongoose.connection.db;
+    if (!db || db.databaseName !== 'A2Cravings') {
+      return res.status(400).json({
+        success: false,
+        message: `Refusing to migrate: connected to "${db ? db.databaseName : 'none'}" instead of "A2Cravings"`,
+      });
+    }
+    const payload = req.body || {};
+    const results = {};
+    for (const colName of ['categories', 'products', 'admins', 'deliveryareas', 'orders', 'users']) {
+      const docs = Array.isArray(payload[colName]) ? payload[colName] : [];
+      let inserted = 0;
+      let skipped = 0;
+      for (const rawDoc of docs) {
+        const doc = { ...rawDoc };
+        if (doc._id && typeof doc._id === 'string' && /^[0-9a-fA-F]{24}$/.test(doc._id)) {
+          doc._id = new mongoose.Types.ObjectId(doc._id);
+        }
+        const existing = await db.collection(colName).findOne({ _id: doc._id });
+        if (!existing) {
+          await db.collection(colName).insertOne(doc);
+          inserted++;
+        } else {
+          skipped++;
+        }
+      }
+      results[colName] = { total: docs.length, inserted, skipped };
+    }
+    return res.status(200).json({ success: true, database: db.databaseName, results });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 // ─── 404 Handler for unknown routes ──────────────────────────────────────────
 app.use((req, res) => {
   res.status(404).json({ success: false, message: `Route not found: ${req.originalUrl}` });
